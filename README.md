@@ -263,6 +263,16 @@ Não há pasta de imagens local: os artworks e sprites são referenciados extern
 
 Também é possível abrir `index.html` diretamente, mas um servidor local é recomendado para manter um comportamento consistente de origem e armazenamento do navegador.
 
+## Acesso online
+
+O site está publicado pelo GitHub Pages em:
+
+**[Abrir Pokémon Black Team Planner](https://cdgadielsantos-stack.github.io/-TRAINER-SYSTEM-_Pokemon-Black/)**
+
+A publicação usa a branch `main` e a raiz do repositório (`/`). Novos commits enviados para essa branch são publicados pelo GitHub Pages.
+
+> **Importante sobre o progresso:** o `localStorage` é separado por origem. Os dados salvos em `localhost` ou no Live Server não aparecem automaticamente no domínio do GitHub Pages. Para transferi-los, exporte o JSON na versão local e importe o arquivo depois de abrir o site publicado.
+
 ### Fluxo básico
 
 1. Abra as abas pelo menu lateral; em telas menores, use o botão de menu.
