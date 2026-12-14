@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Pokémon Black Team Planner - planejamento pessoal da campanha em Unova"
+    />
+    <title>Pokémon Black Team Planner</title>
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="Navegação principal">
+        <div class="pokedex-brand">
+          <div class="pokedex-lens" aria-hidden="true">
+            <span></span>
+          </div>
+          <div>
+            <span class="brand-kicker">TRAINER SYSTEM</span>
+            <h1>Pokémon <strong>Black</strong></h1>
+            <span class="brand-edition">UNOVA REGION <i></i> GEN V</span>
+          </div>
+        </div>
+
+        <nav class="main-nav">
+          <button class="nav-item active" type="button" data-view="dashboard">
+            <span class="nav-icon">01</span>
+            <span>Dashboard</span>
+          </button>
+          <button class="nav-item" type="button" data-view="team">
+            <span class="nav-icon">02</span>
+            <span>Minha equipe</span>
+          </button>
+          <button class="nav-item" type="button" data-view="captures">
+            <span class="nav-icon">03</span>
+            <span>Capturas</span>
+          </button>
+          <button class="nav-item" type="button" data-view="evolutions">
+            <span class="nav-icon">04</span>
+            <span>Evoluções</span>
+          </button>
+          <button class="nav-item" type="button" data-view="moves">
+            <span class="nav-icon">05</span>
+            <span>Ataques</span>
+          </button>
+          <button class="nav-item" type="button" data-view="natures">
+            <span class="nav-icon">06</span>
+            <span>Natures</span>
+          </button>
+          <button class="nav-item" type="button" data-view="items">
+            <span class="nav-icon">07</span>
+            <span>Itens &amp; TMs</span>
+          </button>
+          <button class="nav-item" type="button" data-view="journey">
+            <span class="nav-icon">08</span>
+            <span>Ordem da jornada</span>
+          </button>
+          <button class="nav-item" type="button" data-view="checklist">
+            <span class="nav-icon">09</span>
+            <span>Checklist</span>
+          </button>
+        </nav>
+
+        <div class="trainer-card">
+          <div class="trainer-avatar" aria-hidden="true">
+            <span class="pokeball-icon ball-poke" id="trainer-ball-icon"></span>
+          </div>
+          <div class="trainer-details">
+            <span class="trainer-label">TREINADOR</span>
+            <strong id="trainer-name">Gadiel</strong>
+            <span>Unova Region</span>
+          </div>
+          <div class="trainer-actions">
+            <button class="trainer-edit-button" type="button" id="trainer-edit-button">Editar</button>
+            <span class="trainer-rank" aria-label="Treinador">T</span>
+          </div>
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <header class="topbar">
+          <button
+            class="menu-button"
+            id="menu-button"
+            type="button"
+            aria-label="Abrir menu"
+            aria-expanded="false"
+          >
+            <span></span>
+            <span></span>
+            <span></span>
+          </button>
+
+          <div class="topbar-status">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span>Pokédex conectada</span>
+          </div>
+
+          <div class="topbar-actions">
+            <button class="icon-button" type="button" id="export-button" title="Exportar progresso">
+              Exportar
+            </button>
+            <button class="icon-button" type="button" id="import-button" title="Importar progresso">
+              Importar
+            </button>
+            <button class="icon-button danger" type="button" id="reset-button" title="Reiniciar planejamento">
+              Reiniciar
+            </button>
+            <input id="import-file" type="file" accept="application/json,.json" hidden />
+          </div>
+        </header>
+
+        <section class="view active" id="dashboard" aria-labelledby="dashboard-title">
+          <div class="page-heading mission-heading">
+            <div class="mission-copy">
+              <span class="section-kicker"><i aria-hidden="true"></i> MISSÃO PRINCIPAL</span>
+              <h2 id="dashboard-title">A jornada de Unova <span>começa aqui.</span></h2>
+              <p>Prepare sua equipe para enfrentar a Elite dos Quatro, N e Ghetsis.</p>
+              <div class="mission-tags">
+                <span>POKÉMON BLACK</span>
+                <span>GENERAÇÃO V</span>
+                <span>AVENTURA PESSOAL</span>
+              </div>
+            </div>
+            <div class="journey-progress">
+              <div class="progress-emblem" aria-hidden="true"><span></span></div>
+              <div class="progress-label">
+                <span>PROGRESSO DA JORNADA</span>
+                <strong id="journey-percent">0%</strong>
+              </div>
+              <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="journey-progress">
+                <div class="progress-fill" id="journey-progress-fill"></div>
+              </div>
+              <span class="progress-caption">Sua aventura será salva neste dispositivo</span>
+            </div>
+          </div>
+
+          <div class="dashboard-grid">
+            <article class="placeholder-panel team-panel">
+              <div class="panel-topline">
+                <span class="panel-number">01 / EQUIPE DA CAMPANHA</span>
+                <span class="panel-status"><i aria-hidden="true"></i> <span id="dashboard-capture-count">0 / 6 CAPTURADOS</span></span>
+              </div>
+              <h3>Capturas da equipe</h3>
+              <p>Metas de captura para os seis parceiros planejados.</p>
+              <div class="team-slots" id="dashboard-team-slots" aria-label="Equipe planejada"></div>
+              <div
+                class="dashboard-mini-progress"
+                role="progressbar"
+                aria-label="Pokémon capturados"
+                aria-valuemin="0"
+                aria-valuemax="6"
+                aria-valuenow="0"
+                id="dashboard-capture-progress"
+              >
+                <div class="dashboard-mini-progress-fill" id="dashboard-capture-fill"></div>
+              </div>
+              <button class="dashboard-link" type="button" data-dashboard-view="team">Ver fichas da equipe</button>
+            </article>
+            <article class="placeholder-panel objective-panel">
+              <div class="panel-topline">
+                <span class="panel-number">02 / PRÓXIMO OBJETIVO</span>
+                <span class="objective-arrow" aria-hidden="true">↗</span>
+              </div>
+              <div class="objective-icon" id="dashboard-objective-number" aria-hidden="true">01</div>
+              <span class="objective-label" id="dashboard-objective-label">PRÓXIMO MARCO</span>
+              <h3 id="dashboard-objective-title">Carregando jornada...</h3>
+              <p class="objective-location" id="dashboard-objective-location"></p>
+              <p id="dashboard-objective-description"></p>
+              <button class="dashboard-link" type="button" data-dashboard-view="journey">Abrir ordem da jornada</button>
+            </article>
+            <article class="placeholder-panel system-panel">
+              <div class="panel-topline">
+                <span class="panel-number">03 / CHECKLIST GERAL</span>
+                <span class="system-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+              </div>
+              <h3>Tarefas concluídas</h3>
+              <p id="dashboard-checklist-count">0 / 0 tarefas concluídas</p>
+              <div
+                class="dashboard-mini-progress"
+                role="progressbar"
+                aria-label="Progresso geral do checklist"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow="0"
+                id="dashboard-checklist-progress"
+              >
+                <div class="dashboard-mini-progress-fill" id="dashboard-checklist-fill"></div>
+              </div>
+              <strong class="dashboard-checklist-percent" id="dashboard-checklist-percent">0%</strong>
+              <button class="dashboard-link" type="button" data-dashboard-view="checklist">Abrir checklist</button>
+            </article>
+          </div>
+
+          <div class="dashboard-footer">
+            <span><i aria-hidden="true"></i> DADOS DA VERSÃO ORIGINAL</span>
+            <span>BLACK VERSION <b>•</b> UNOVA <b>•</b> TREINADOR <strong id="trainer-footer-name">GADIEL</strong></span>
+          </div>
+        </section>
+
+        <section class="view" id="team" aria-labelledby="team-title">
+          <div class="page-heading compact team-heading">
+            <div>
+              <span class="section-kicker"><i aria-hidden="true"></i> POKÉDEX PLANNER</span>
+              <h2 id="team-title">Minha equipe</h2>
+              <p>Seis parceiros planejados para a campanha de Pokémon Black.</p>
+            </div>
+            <span class="team-count"><strong>06</strong> POKÉMON</span>
+          </div>
+          <div class="team-grid" id="team-grid" aria-label="Fichas dos Pokémon da equipe"></div>
+        </section>
+
+        <section class="view" id="captures" aria-labelledby="captures-title">
+          <div class="page-heading compact">
+            <div>
+              <span class="section-kicker">UNOVA FIELD LOG</span>
+              <h2 id="captures-title">Planejamento de capturas</h2>
+              <p>Encontros da versão original Pokémon Black para os seis parceiros planejados.</p>
+            </div>
+          </div>
+          <div class="capture-overview">
+            <div class="capture-overview-copy">
+              <span>CAPTURAS DA EQUIPE</span>
+              <strong id="capture-count">0 / 6 capturados</strong>
+            </div>
+            <div
+              class="capture-progress-track"
+              role="progressbar"
+              aria-label="Progresso das capturas"
+              aria-valuemin="0"
+              aria-valuemax="6"
+              aria-valuenow="0"
+              id="capture-progress"
+            >
+              <div class="capture-progress-fill" id="capture-progress-fill"></div>
+            </div>
+            <strong class="capture-percent" id="capture-percent">0%</strong>
+          </div>
+          <div class="capture-notice" role="note">
+            Os locais e níveis consideram encontros de Pokémon Black. O inicial é obtido por escolha; os demais locais listados são rotas alternativas quando disponíveis.
+            <a href="https://pokeapi.co/docs/v2#pokemon-encounters" target="_blank" rel="noreferrer">Referência de encontros da PokéAPI</a>
+          </div>
+          <div class="capture-grid" id="capture-grid" aria-live="polite"></div>
+        </section>
+
+        <section class="view" id="evolutions" aria-labelledby="evolutions-title">
+          <div class="page-heading compact">
+            <div>
+              <span class="section-kicker">EVOLUTION RECORD</span>
+              <h2 id="evolutions-title">Evoluções</h2>
+              <p>Acompanhe os níveis de evolução e marque cada transformação concluída.</p>
+            </div>
+          </div>
+          <div class="evolution-overview">
+            <div class="evolution-overview-copy">
+              <span>EVOLUÇÕES DA EQUIPE</span>
+              <strong id="evolution-count">0 / 0 concluídas</strong>
+            </div>
+            <div
+              class="evolution-progress-track"
+              role="progressbar"
+              aria-label="Progresso das evoluções"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="0"
+              id="evolution-progress"
+            >
+              <div class="evolution-progress-fill" id="evolution-progress-fill"></div>
+            </div>
+            <strong class="evolution-percent" id="evolution-percent">0%</strong>
+          </div>
+          <div class="evolution-notice" role="note">
+            Os níveis e linhas evolutivas correspondem às espécies planejadas em Pokémon Black.
+            <a href="https://pokeapi.co/docs/v2#evolution-chains" target="_blank" rel="noreferrer">Referência de cadeias evolutivas da PokéAPI</a>
+          </div>
+          <div class="evolution-grid" id="evolution-grid" aria-live="polite"></div>
+        </section>
+
+        <section class="view" id="moves" aria-labelledby="moves-title">
+          <div class="page-heading compact">
+            <div>
+              <span class="section-kicker"><i aria-hidden="true"></i> MOVE DATABASE · BLACK VERSION</span>
+              <h2 id="moves-title">Ataques e habilidades</h2>
+              <p>Golpes planejados, formas de obtenção e disponibilidade antes ou depois da Liga.</p>
+            </div>
+          </div>
+          <div class="move-correction" id="move-correction" role="note"></div>
+          <div class="move-toolbar">
+            <div class="move-filters" id="move-filters" role="group" aria-label="Filtrar golpes por Pokémon"></div>
+            <span class="move-summary" id="move-summary" aria-live="polite"></span>
+          </div>
+          <div class="move-grid" id="move-grid" aria-live="polite"></div>
+          <p class="ability-reference">As habilidades padrão, ocultas e preferidas estão indicadas nas fichas de cada Pokémon, na aba Minha equipe.</p>
+        </section>
+
+        <section class="view" id="natures" aria-labelledby="natures-title">
+          <div class="page-heading compact">
+            <div>
+              <span class="section-kicker">NATURE ANALYSIS · TEAM BUILD</span>
+              <h2 id="natures-title">Natures</h2>
+              <p>Escolha uma Nature para cada parceiro e compare as recomendações estratégicas.</p>
+            </div>
+          </div>
+          <div class="nature-notice" role="note">
+            <strong>Como ler os efeitos</strong>
+            <span>Uma Nature não neutra aumenta um atributo em 10% e reduz outro em 10%. As seis traduções usadas nas recomendações foram mantidas conforme o plano; as demais ficam em inglês para não inventar traduções.</span>
+            <a href="https://bulbapedia.bulbagarden.net/wiki/Nature" target="_blank" rel="noreferrer">Referência sobre Natures</a>
+          </div>
+          <div class="nature-grid" id="nature-grid"></div>
+        </section>
+
+        <section class="view" id="items" aria-labelledby="items-title">
+          <div class="page-heading compact">
+            <div>
+              <span class="section-kicker">ITEM DATABASE · BLACK VERSION</span>
+              <h2 id="items-title">Itens e TMs</h2>
+              <p>Itens de suporte opcionais e máquinas ligadas aos golpes planejados para a equipe.</p>
+            </div>
+          </div>
+          <div class="item-notice" role="note">
+            <strong>O que é necessário?</strong>
+            <span>Itens equipáveis e de cura são sugestões opcionais. As TMs/HM listadas correspondem aos golpes planejados; HM03 Surf também é necessária para avançar por certas áreas.</span>
+            <a href="https://www.serebii.net/blackwhite/items.shtml" target="_blank" rel="noreferrer">Referência de itens de Black/White</a>
+          </div>
+          <div class="item-toolbar">
+            <div class="item-filters" id="item-filters" role="group" aria-label="Filtrar itens por categoria"></div>
+            <span class="item-summary" id="item-summary" aria-live="polite"></span>
+          </div>
+          <div class="item-grid" id="item-grid" aria-live="polite"></div>
+        </section>
+
+        <section class="view" id="journey" aria-labelledby="journey-title">
+          <div class="page-heading compact">
+            <div>
+              <span class="section-kicker">CAMPAIGN ROUTE · BLACK VERSION</span>
+              <h2 id="journey-title">Ordem da jornada</h2>
+              <p>Roteiro da história principal, com os marcos da equipe na ordem de acesso.</p>
+            </div>
+          </div>
+          <div class="journey-overview">
+            <div class="journey-overview-copy">
+              <span>PROGRESSO DA CAMPANHA</span>
+              <strong id="journey-checkpoint-count">0 / 10 etapas concluídas</strong>
+            </div>
+            <div
+              class="journey-progress-track"
+              role="progressbar"
+              aria-label="Progresso das etapas da jornada"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="0"
+              id="journey-checkpoint-progress"
+            >
+              <div class="journey-progress-fill" id="journey-checkpoint-fill"></div>
+            </div>
+            <strong class="journey-percent" id="journey-checkpoint-percent">0%</strong>
+          </div>
+          <div class="journey-notice" role="note">
+            A ordem e os líderes abaixo são da versão original Pokémon Black. O trecho pós-Liga está separado porque TM26 Earthquake e TM13 Ice Beam ficam indisponíveis até o fim da história.
+            <a href="https://www.serebii.net/blackwhite/gyms.shtml" target="_blank" rel="noreferrer">Referência da ordem dos Ginásios</a>
+          </div>
+          <div class="journey-timeline" id="journey-timeline" aria-live="polite"></div>
+        </section>
+
+        <section class="view" id="checklist" aria-labelledby="checklist-title">
+          <div class="page-heading compact">
+            <div>
+              <span class="section-kicker">FIELD CHECKLIST</span>
+              <h2 id="checklist-title">Checklist geral</h2>
+              <p>Acompanhe capturas, evoluções, habilidades, golpes e itens da equipe.</p>
+            </div>
+          </div>
+          <div class="checklist-overview">
+            <div class="checklist-overview-copy">
+              <span>PROGRESSO DO CHECKLIST</span>
+              <strong id="checklist-count">0 / 0 concluídas</strong>
+            </div>
+            <div
+              class="checklist-progress-track"
+              role="progressbar"
+              aria-label="Progresso geral do checklist"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="0"
+              id="checklist-progress"
+            >
+              <div class="checklist-progress-fill" id="checklist-progress-fill"></div>
+            </div>
+            <strong class="checklist-percent" id="checklist-percent">0%</strong>
+          </div>
+          <div class="checklist-notice" role="note">
+            As habilidades ocultas não entram no checklist de campanha. Itens equipáveis são opcionais; marque “obtido” e “equipado” conforme o seu plano.
+          </div>
+          <div class="checklist-toolbar">
+            <div class="checklist-filters" id="checklist-filters" role="group" aria-label="Filtrar checklist"></div>
+            <span class="checklist-summary" id="checklist-summary" aria-live="polite"></span>
+          </div>
+          <div class="checklist-groups" id="checklist-groups" aria-live="polite"></div>
+        </section>
+      </main>
+    </div>
+
+    <dialog class="trainer-dialog" id="trainer-dialog" aria-labelledby="trainer-dialog-title">
+      <form class="trainer-form" id="trainer-form">
+        <div class="trainer-dialog-heading">
+          <div>
+            <span class="section-kicker">TRAINER PROFILE</span>
+            <h2 id="trainer-dialog-title">Editar treinador</h2>
+          </div>
+          <button class="trainer-dialog-close" type="button" id="trainer-dialog-close" aria-label="Fechar">×</button>
+        </div>
+        <label class="trainer-name-field" for="trainer-name-input">
+          Nome do treinador
+          <input id="trainer-name-input" name="trainerName" type="text" maxlength="20" autocomplete="nickname" required />
+        </label>
+        <fieldset class="trainer-ball-fieldset">
+          <legend>Foto de perfil · escolha uma Poké Bola</legend>
+          <div class="trainer-ball-options" id="trainer-ball-options"></div>
+        </fieldset>
+        <p class="trainer-form-error" id="trainer-form-error" role="alert" hidden></p>
+        <div class="trainer-dialog-actions">
+          <button class="trainer-dialog-cancel" type="button" id="trainer-dialog-cancel">Cancelar</button>
+          <button class="trainer-dialog-save" type="submit">Salvar perfil</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div class="toast-region" id="toast-region" aria-live="polite"></div>
+
+    <script src="js/storage.js"></script>
+    <script src="js/data.js"></script>
+    <script src="js/app.js"></script>
+  </body>
+</html>
