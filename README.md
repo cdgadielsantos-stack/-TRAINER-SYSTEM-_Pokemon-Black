@@ -141,7 +141,29 @@ O total e o percentual são calculados a partir dos dados atuais. Com o conteúd
 - Dados adicionais de imagem e tipo são carregados apenas para os cartões exibidos. Ao aplicar um filtro de tipo, a aplicação carrega os dados de tipo necessários para toda a lista.
 - As informações adicionais ficam em cache por até 30 dias usando a chave independente `pokemon-black-unova-pokemon-cache-v1`. O botão **Reiniciar** não apaga esse cache nem o índice da Pokédex.
 - Para cada cartão exibido, a aplicação consulta e armazena em cache o nome da espécie em português quando a PokéAPI o disponibiliza. A pesquisa também considera nomes localizados já carregados; quando não há tradução, o nome original em inglês permanece.
-- Os filtros de capturados e selecionados aparecem desativados até que o Team Builder independente e seu armazenamento sejam implementados nas Etapas 5 e 6. Eles não leem nem alteram as marcações da equipe atual.
+- O filtro **Selecionados** usa a equipe ativa do Team Builder independente. **Capturados** continua desativado porque ainda não existe um rastreador independente de captura; nenhum dos filtros lê ou altera o progresso antigo.
+
+### 14. Ficha individual da Pokédex (Etapa 4)
+
+- Clique ou pressione Enter/Espaço em um cartão para abrir a ficha sem sair da Pokédex.
+- As abas **Geral**, **Atributos**, **Habilidades**, **Evoluções** e **Golpes** mostram informações sob demanda; chamadas de abas que não estão abertas não são feitas antecipadamente.
+- A visão geral apresenta artwork, números regional e nacional, tipos, altura, peso e descrição da Pokédex para Pokémon Black quando disponível. Se não existir texto específico de Black, a ficha identifica a versão da descrição alternativa.
+- A aba de atributos exibe HP, Ataque, Defesa, Ataque Especial, Defesa Especial, Velocidade, barras comparativas e total.
+- Habilidades e descrições são consultadas na PokéAPI. Para os seis Pokémon do plano atual, a recomendação já cadastrada é indicada também na forma inicial/evoluída correspondente; para as outras espécies não é inventada uma recomendação estratégica.
+- A linha evolutiva mostra as formas e imagens, os níveis e as condições retornadas pela PokéAPI.
+- A lista de golpes considera somente o grupo `black-white` (Geração V); cada movimento informa tipo, categoria, poder, precisão e métodos de obtenção. Os detalhes são carregados em páginas de 15 para evitar consultas desnecessárias.
+- Os detalhes usam o cache independente `pokemon-black-unova-detail-cache-v1`, com validade de 30 dias. Essa chave é separada do progresso `pokemon-black-team-planner` e dos caches do índice e dos cartões; reiniciar o planejamento não remove esses dados nem modifica o time existente.
+
+### 15. Team Builder independente (Etapas 5 e 6)
+
+- Permite criar e nomear equipes alternativas, alternar entre elas e manter até seis espécies por equipe.
+- A ficha individual inclui **Adicionar à equipe**. A seleção preenche o próximo espaço vazio; duplicatas na mesma equipe são bloqueadas.
+- Cada integrante pode ser removido ou marcado para substituição. A escolha substituta é feita diretamente na Pokédex.
+- Os cartões mostram nome, imagem, número nacional e tipos. O filtro **Selecionados** limita a Pokédex à equipe ativa.
+- As equipes alternativas não compartilham a chave `pokemon-black-team-planner` e não alteram a equipe de campanha, capturas, evoluções, checklist, jornada ou perfil do treinador.
+- Na Etapa 6, as equipes, os integrantes, o nome da equipe ativa e o próximo identificador são salvos automaticamente em `pokemon-black-team-builder-v1`. O formato é versionado para permitir futuras migrações independentes.
+- Excluir uma equipe exige confirmação; a última equipe não pode ser excluída. Não há migração, limpeza ou sobrescrita da chave antiga de progresso.
+- Se os dados independentes estiverem inválidos ou o navegador bloquear o armazenamento, a aplicação informa o problema e evita substituir dados que não conseguiu ler. Nesse caso, mudanças na sessão não são persistidas.
 
 ## Equipe planejada
 

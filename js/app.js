@@ -17,6 +17,29 @@
   const pokedexGrid = document.getElementById("pokedex-grid");
   const pokedexEmpty = document.getElementById("pokedex-empty");
   const pokedexLoadMoreButton = document.getElementById("pokedex-load-more");
+  const pokedexSelectedFilter = document.getElementById("pokedex-selected-filter");
+  const pokedexDetailDialog = document.getElementById("pokedex-detail-dialog");
+  const pokedexDetailClose = document.getElementById("pokedex-detail-close");
+  const pokedexDetailTitle = document.getElementById("pokedex-detail-title");
+  const pokedexDetailArt = document.getElementById("pokedex-detail-art");
+  const pokedexDetailNumber = document.getElementById("pokedex-detail-number");
+  const pokedexDetailName = document.getElementById("pokedex-detail-name");
+  const pokedexDetailLocalName = document.getElementById("pokedex-detail-local-name");
+  const pokedexDetailTypes = document.getElementById("pokedex-detail-types");
+  const pokedexDetailTabs = Array.from(
+    document.querySelectorAll("[data-detail-tab]")
+  );
+  const pokedexDetailStatus = document.getElementById("pokedex-detail-status");
+  const pokedexDetailPanel = document.getElementById("pokedex-detail-panel");
+  const pokedexDetailAddTeamButton = document.getElementById("pokedex-detail-add-team");
+  const teamBuilderSelect = document.getElementById("team-builder-select");
+  const teamBuilderNameInput = document.getElementById("team-builder-name");
+  const teamBuilderCreateButton = document.getElementById("team-builder-create");
+  const teamBuilderRenameButton = document.getElementById("team-builder-rename");
+  const teamBuilderDeleteButton = document.getElementById("team-builder-delete");
+  const teamBuilderStatus = document.getElementById("team-builder-status");
+  const teamBuilderSlots = document.getElementById("team-builder-slots");
+  const teamBuilderOpenDexButton = document.getElementById("team-builder-open-dex");
   const exportButton = document.getElementById("export-button");
   const importButton = document.getElementById("import-button");
   const importFile = document.getElementById("import-file");
@@ -115,6 +138,8 @@
   const pokedexPageSize = 24;
 
   let progress = window.PokemonBlackStorage.loadProgress();
+  const restoredTeamBuilder = window.PokemonBlackStorage.loadTeamBuilderState();
+  let teamBuilderPersistenceAvailable = restoredTeamBuilder.persistenceAvailable;
   let selectedMoveFilter = "all";
   let selectedItemFilter = "all";
   let selectedChecklistFilter = "all";
@@ -132,6 +157,19 @@
   let pokedexSearchTimer = null;
   let pokedexVisibleCount = pokedexPageSize;
   let pokedexAllTypesLoaded = false;
+  let activePokedexEntry = null;
+  let activePokedexProfile = null;
+  let activePokedexSpecies = null;
+  let activePokedexDetailTab = "general";
+  let pokedexDetailRequestVersion = 0;
+  let pokedexDetailTabVersion = 0;
+  let pokedexDetailMoveLimit = 15;
+  let teamBuilderSelectedOnly = false;
+  let teamBuilderRenderVersion = 0;
+  const teamBuilderState = {
+    ...restoredTeamBuilder.state,
+    pendingReplacementIndex: null,
+  };
 
   function createTextElement(tagName, className, text) {
     const element = document.createElement(tagName);
@@ -1912,6 +1950,13 @@
       .filter((entry) => {
         const nationalNumber = window.PokemonBlackPokedex.getNationalNumber(entry);
         const details = pokedexDetailsByNationalNumber.get(nationalNumber);
+        const activeTeam = getActiveTeamBuilderTeam();
+        if (
+          teamBuilderSelectedOnly &&
+          (!activeTeam || !activeTeam.pokemonNumbers.includes(nationalNumber))
+        ) {
+          return false;
+        }
         if (
           selectedType !== "all" &&
           (!details || !details.types.includes(selectedType))
@@ -1946,6 +1991,14 @@
     const nationalNumber = window.PokemonBlackPokedex.getNationalNumber(entry);
     const details = pokedexDetailsByNationalNumber.get(nationalNumber);
     const card = createTextElement("article", "pokedex-card", "");
+    card.tabIndex = 0;
+    card.setAttribute("role", "button");
+    card.setAttribute("aria-haspopup", "dialog");
+    card.setAttribute(
+      "aria-label",
+      `Abrir ficha de ${entry.speciesName.replace(/-/g, " ")}`
+    );
+    card.dataset.nationalNumber = String(nationalNumber);
     const numberLine = createTextElement("div", "pokedex-card-numberline", "");
     numberLine.append(
       createTextElement(
@@ -2029,6 +2082,15 @@
     }
 
     copy.appendChild(typeList);
+    const activeTeam = getActiveTeamBuilderTeam();
+    if (activeTeam && activeTeam.pokemonNumbers.includes(nationalNumber)) {
+      copy.appendChild(
+        createTextElement("span", "pokedex-card-selected", "Selecionado na equipe ativa")
+      );
+    }
+    copy.appendChild(
+      createTextElement("span", "pokedex-card-open-hint", "Abrir ficha")
+    );
     card.append(numberLine, imagePanel, copy);
     return card;
   }
@@ -2203,6 +2265,1023 @@
     }
   }
 
+  function formatPokedexApiName(value) {
+    return value
+      .split(/[-_]/)
+      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+      .join(" ");
+  }
+
+  function setPokedexDetailStatus(message, state) {
+    pokedexDetailStatus.textContent = message;
+    pokedexDetailStatus.dataset.state = state || "ready";
+  }
+
+  function showPokedexDetailError(message, retry) {
+    setPokedexDetailStatus(message, "error");
+    const errorPanel = document.createElement("div");
+    errorPanel.className = "pokedex-detail-error";
+    errorPanel.appendChild(createTextElement("p", "", message));
+    const retryButton = createTextElement(
+      "button",
+      "pokedex-detail-retry",
+      "Tentar novamente"
+    );
+    retryButton.type = "button";
+    retryButton.addEventListener("click", retry);
+    errorPanel.appendChild(retryButton);
+    pokedexDetailPanel.replaceChildren(errorPanel);
+  }
+
+  function renderPokedexDetailHero(entry, profile, species) {
+    const nationalNumber = window.PokemonBlackPokedex.getNationalNumber(entry);
+    pokedexDetailTitle.textContent = species.englishName || formatPokedexApiName(entry.speciesName);
+    pokedexDetailNumber.textContent =
+      `UNOVA #${String(entry.regionalNumber).padStart(3, "0")} · NACIONAL #${String(nationalNumber).padStart(4, "0")}`;
+    pokedexDetailName.textContent = species.englishName || formatPokedexApiName(entry.speciesName);
+
+    const localName =
+      species.portugueseName ||
+      getPokedexPortugueseName(nationalNumber);
+    pokedexDetailLocalName.textContent =
+      localName &&
+      normalizePokedexSearch(localName) !==
+        normalizePokedexSearch(pokedexDetailName.textContent)
+        ? localName
+        : "";
+    pokedexDetailTypes.replaceChildren(
+      ...profile.types.map((typeId) => {
+        const type = createTextElement(
+          "span",
+          "pokedex-type",
+          pokedexTypeNames[typeId] || formatPokedexApiName(typeId)
+        );
+        type.dataset.type = typeId;
+        return type;
+      })
+    );
+
+    const image = document.createElement("img");
+    image.alt = `${pokedexDetailName.textContent}`;
+    image.loading = "lazy";
+    image.className = "pokedex-detail-image";
+    const fallback = createTextElement("span", "pokedex-detail-image-fallback", "Imagem indisponível");
+    fallback.hidden = Boolean(profile.imageUrl);
+    if (profile.imageUrl) {
+      image.src = profile.imageUrl;
+      image.addEventListener("error", () => {
+        image.hidden = true;
+        fallback.hidden = false;
+      });
+    } else {
+      image.hidden = true;
+    }
+    pokedexDetailArt.replaceChildren(image, fallback);
+  }
+
+  function renderPokedexDetailGeneral() {
+    const info = document.createElement("dl");
+    info.className = "pokedex-detail-facts";
+    const addFact = (label, value) => {
+      const fact = document.createElement("div");
+      fact.className = "pokedex-detail-fact";
+      fact.append(
+        createTextElement("dt", "", label),
+        createTextElement("dd", "", value)
+      );
+      info.appendChild(fact);
+    };
+    const numberFormat = new Intl.NumberFormat("pt-BR", {
+      maximumFractionDigits: 1
+    });
+    addFact("Altura", `${numberFormat.format(activePokedexProfile.height / 10)} m`);
+    addFact("Peso", `${numberFormat.format(activePokedexProfile.weight / 10)} kg`);
+    addFact("Grupo regional", "Pokédex original de Unova · Pokémon Black");
+
+    const descriptionSection = document.createElement("section");
+    descriptionSection.className = "pokedex-detail-description";
+    descriptionSection.appendChild(
+      createTextElement("h4", "", "Descrição da Pokédex")
+    );
+    if (activePokedexSpecies.description) {
+      descriptionSection.appendChild(
+        createTextElement("p", "", activePokedexSpecies.description.text)
+      );
+      if (activePokedexSpecies.description.version !== "black") {
+        descriptionSection.appendChild(
+          createTextElement(
+            "small",
+            "",
+            `A PokéAPI não disponibiliza uma entrada de Pokémon Black para esta espécie; exibindo a descrição de ${formatPokedexApiName(activePokedexSpecies.description.version)}.`
+          )
+        );
+      }
+    } else {
+      descriptionSection.appendChild(
+        createTextElement("p", "", "A PokéAPI não disponibiliza uma descrição de Pokédex para esta espécie.")
+      );
+    }
+    pokedexDetailPanel.replaceChildren(info, descriptionSection);
+    setPokedexDetailStatus("Dados gerais da espécie.", "ready");
+  }
+
+  function renderPokedexDetailStats() {
+    const statNames = {
+      hp: "HP",
+      attack: "Ataque",
+      defense: "Defesa",
+      "special-attack": "Ataque especial",
+      "special-defense": "Defesa especial",
+      speed: "Velocidade"
+    };
+    const total = activePokedexProfile.stats.reduce(
+      (sum, stat) => sum + stat.value,
+      0
+    );
+    const list = document.createElement("div");
+    list.className = "pokedex-stat-list";
+    activePokedexProfile.stats.forEach((stat) => {
+      const row = document.createElement("div");
+      row.className = "pokedex-stat-row";
+      const heading = document.createElement("div");
+      heading.className = "pokedex-stat-heading";
+      heading.append(
+        createTextElement("span", "", statNames[stat.name] || formatPokedexApiName(stat.name)),
+        createTextElement("strong", "", String(stat.value))
+      );
+      const track = document.createElement("div");
+      track.className = "pokedex-stat-track";
+      track.setAttribute("role", "progressbar");
+      track.setAttribute(
+        "aria-label",
+        `${statNames[stat.name] || formatPokedexApiName(stat.name)}: ${stat.value}`
+      );
+      track.setAttribute("aria-valuemin", "0");
+      track.setAttribute("aria-valuemax", "255");
+      track.setAttribute("aria-valuenow", String(stat.value));
+      const fill = document.createElement("span");
+      fill.className = "pokedex-stat-fill";
+      fill.style.width = `${Math.min(100, (stat.value / 255) * 100)}%`;
+      track.appendChild(fill);
+      row.append(heading, track);
+      list.appendChild(row);
+    });
+    const totalLine = createTextElement(
+      "p",
+      "pokedex-stat-total",
+      `Total de atributos: ${total}`
+    );
+    pokedexDetailPanel.replaceChildren(list, totalLine);
+    setPokedexDetailStatus("Atributos-base da espécie.", "ready");
+  }
+
+  function getPlannedAbility(nationalNumber) {
+    const plannedPokemon = window.PokemonBlackData.pokemon.find(
+      (pokemon) =>
+        pokemon.nationalDex === nationalNumber ||
+        pokemon.capture.baseSpeciesId === nationalNumber ||
+        pokemon.evolution.some((stage) => stage.id === nationalNumber)
+    );
+    return plannedPokemon
+      ? plannedPokemon.abilities.find((ability) => ability.preferred) || null
+      : null;
+  }
+
+  async function renderPokedexDetailAbilities(renderVersion) {
+    setPokedexDetailStatus("Carregando descrições das habilidades...", "loading");
+    pokedexDetailPanel.replaceChildren(
+      createTextElement("p", "pokedex-detail-loading", "Consultando as habilidades na PokéAPI...")
+    );
+    try {
+      const abilities = await Promise.all(
+        activePokedexProfile.abilities.map((ability) =>
+          window.PokemonBlackPokedex.loadAbilityData(ability)
+        )
+      );
+      if (renderVersion !== pokedexDetailTabVersion) {
+        return;
+      }
+
+      const nationalNumber = activePokedexProfile.nationalNumber;
+      const plannedAbility = getPlannedAbility(nationalNumber);
+      const recommendation = document.createElement("p");
+      recommendation.className = "pokedex-ability-recommendation";
+      recommendation.textContent = plannedAbility
+        ? `Recomendação do planejamento atual: ${plannedAbility.names.ptBr || plannedAbility.names.en}. Essa recomendação já está cadastrada para este integrante da equipe.`
+        : "Ainda não há uma recomendação estratégica cadastrada para esta espécie; as habilidades abaixo são os dados disponíveis na PokéAPI.";
+
+      const cards = document.createElement("div");
+      cards.className = "pokedex-ability-list";
+      abilities.forEach((ability, index) => {
+        const reference = activePokedexProfile.abilities[index];
+        const card = document.createElement("article");
+        card.className = "pokedex-ability-card";
+        const title = document.createElement("div");
+        title.className = "pokedex-ability-heading";
+        title.appendChild(createTextElement("h4", "", ability.displayName));
+        if (reference.isHidden) {
+          title.appendChild(
+            createTextElement("span", "pokedex-ability-hidden", "Habilidade oculta")
+          );
+        }
+        if (plannedAbility && plannedAbility.id === reference.name) {
+          title.appendChild(
+            createTextElement("span", "pokedex-ability-preferred", "Recomendada")
+          );
+        }
+        card.append(title, createTextElement("p", "", ability.description));
+        cards.appendChild(card);
+      });
+      pokedexDetailPanel.replaceChildren(recommendation, cards);
+      setPokedexDetailStatus(
+        `${abilities.length} habilidade${abilities.length === 1 ? "" : "s"} carregada${abilities.length === 1 ? "" : "s"}.`,
+        "ready"
+      );
+    } catch (error) {
+      if (renderVersion !== pokedexDetailTabVersion) {
+        return;
+      }
+      console.error("Não foi possível carregar as descrições das habilidades:", error);
+      showPokedexDetailError(
+        "As descrições das habilidades não puderam ser carregadas. Verifique a conexão e tente novamente.",
+        () => renderPokedexDetailTab("abilities")
+      );
+    }
+  }
+
+  function describeEvolutionCondition(detail) {
+    const parts = [];
+    if (detail.minLevel !== null) {
+      parts.push(`Nível ${detail.minLevel}`);
+    }
+    if (detail.item) {
+      parts.push(`Usando ${formatPokedexApiName(detail.item)}`);
+    }
+    if (detail.heldItem) {
+      parts.push(`Segurando ${formatPokedexApiName(detail.heldItem)}`);
+    }
+    if (detail.minHappiness !== null) {
+      parts.push(`Amizade ${detail.minHappiness}+`);
+    }
+    if (detail.timeOfDay) {
+      parts.push(`Durante ${detail.timeOfDay === "night" ? "a noite" : "o dia"}`);
+    }
+    if (detail.location) {
+      parts.push(`Em ${formatPokedexApiName(detail.location)}`);
+    }
+    if (detail.knownMove) {
+      parts.push(`Conhecendo ${formatPokedexApiName(detail.knownMove)}`);
+    }
+    if (detail.knownMoveType) {
+      parts.push(`Com golpe do tipo ${pokedexTypeNames[detail.knownMoveType] || formatPokedexApiName(detail.knownMoveType)}`);
+    }
+    if (detail.partySpecies) {
+      parts.push(`Com ${formatPokedexApiName(detail.partySpecies)} na equipe`);
+    }
+    if (detail.partyType) {
+      parts.push(`Com Pokémon do tipo ${pokedexTypeNames[detail.partyType] || formatPokedexApiName(detail.partyType)} na equipe`);
+    }
+    if (detail.tradeSpecies) {
+      parts.push(`Trocando por ${formatPokedexApiName(detail.tradeSpecies)}`);
+    }
+    if (detail.gender === 1) {
+      parts.push("Fêmea");
+    } else if (detail.gender === 2) {
+      parts.push("Macho");
+    }
+    if (detail.needsOverworldRain) {
+      parts.push("Com chuva no ambiente");
+    }
+    if (detail.turnUpsideDown) {
+      parts.push("Com o console virado de cabeça para baixo");
+    }
+    const triggerNames = {
+      "level-up": "Subir de nível",
+      trade: "Troca",
+      "use-item": "Usar um item",
+      shed: "Ao evoluir Nincada",
+      spin: "Girar enquanto sobe de nível",
+      "tower-of-darkness": "Tower of Darkness",
+      "tower-of-waters": "Tower of Waters"
+    };
+    if (parts.length === 0) {
+      return triggerNames[detail.trigger] || formatPokedexApiName(detail.trigger);
+    }
+    if (parts.length === 1 && detail.trigger !== "level-up") {
+      parts.unshift(triggerNames[detail.trigger] || formatPokedexApiName(detail.trigger));
+    }
+    return parts.join(" · ");
+  }
+
+  function collectEvolutionNodes(node, nodes) {
+    nodes.push(node);
+    node.evolvesTo.forEach((edge) => collectEvolutionNodes(edge.species, nodes));
+  }
+
+  function renderEvolutionNode(node, imageByNumber) {
+    const item = document.createElement("li");
+    item.className = "pokedex-evolution-node";
+    const card = document.createElement("div");
+    card.className = "pokedex-evolution-card";
+    const imageData = imageByNumber.get(node.nationalNumber);
+    const image = document.createElement("img");
+    image.loading = "lazy";
+    image.alt = "";
+    if (imageData && imageData.imageUrl) {
+      image.src = imageData.imageUrl;
+    } else {
+      image.hidden = true;
+    }
+    const fallback = createTextElement(
+      "span",
+      "pokedex-evolution-image-fallback",
+      "?"
+    );
+    fallback.hidden = Boolean(imageData && imageData.imageUrl);
+    if (!image.hidden) {
+      image.addEventListener("error", () => {
+        image.hidden = true;
+        fallback.hidden = false;
+      });
+    }
+
+    const text = document.createElement("div");
+    text.className = "pokedex-evolution-copy";
+    const localName = getPokedexPortugueseName(node.nationalNumber);
+    text.append(
+      createTextElement("strong", "", localName || formatPokedexApiName(node.speciesName)),
+      createTextElement("span", "", `Nacional #${String(node.nationalNumber).padStart(4, "0")}`)
+    );
+    card.append(image, fallback, text);
+    item.appendChild(card);
+
+    if (node.evolvesTo.length > 0) {
+      const branches = document.createElement("ul");
+      branches.className = "pokedex-evolution-branches";
+      node.evolvesTo.forEach((edge) => {
+        const branch = document.createElement("li");
+        branch.className = "pokedex-evolution-branch";
+        const conditionText =
+          edge.details.length > 0
+            ? edge.details.map(describeEvolutionCondition).join(" ou ")
+            : "Condição não especificada pela PokéAPI";
+        branch.appendChild(
+          createTextElement("span", "pokedex-evolution-condition", conditionText)
+        );
+        branch.appendChild(renderEvolutionNode(edge.species, imageByNumber));
+        branches.appendChild(branch);
+      });
+      item.appendChild(branches);
+    }
+    return item;
+  }
+
+  async function renderPokedexDetailEvolution(renderVersion) {
+    setPokedexDetailStatus("Carregando a linha evolutiva...", "loading");
+    pokedexDetailPanel.replaceChildren(
+      createTextElement("p", "pokedex-detail-loading", "Consultando a cadeia evolutiva e as formas...")
+    );
+    try {
+      const chain = await window.PokemonBlackPokedex.loadEvolutionChain(
+        activePokedexSpecies.evolutionChainUrl
+      );
+      const nodes = [];
+      collectEvolutionNodes(chain.root, nodes);
+      const imageResults = await Promise.all(
+        nodes.map((node) =>
+          window.PokemonBlackPokedex.loadPokemonDataByNumber(node.nationalNumber)
+        )
+      );
+      if (renderVersion !== pokedexDetailTabVersion) {
+        return;
+      }
+      const imageByNumber = new Map(
+        nodes.map((node, index) => [node.nationalNumber, imageResults[index]])
+      );
+      const list = document.createElement("ul");
+      list.className = "pokedex-evolution-tree";
+      list.appendChild(renderEvolutionNode(chain.root, imageByNumber));
+      pokedexDetailPanel.replaceChildren(list);
+      setPokedexDetailStatus(
+        `${nodes.length} forma${nodes.length === 1 ? "" : "s"} na linha evolutiva.`,
+        "ready"
+      );
+    } catch (error) {
+      if (renderVersion !== pokedexDetailTabVersion) {
+        return;
+      }
+      console.error("Não foi possível carregar a linha evolutiva:", error);
+      showPokedexDetailError(
+        "A linha evolutiva ou as imagens não puderam ser carregadas. Verifique a conexão e tente novamente.",
+        () => renderPokedexDetailTab("evolution")
+      );
+    }
+  }
+
+  function getMoveLearnMethodLabel(learnMethod) {
+    if (learnMethod.method === "level-up") {
+      return learnMethod.level > 0
+        ? `Nível ${learnMethod.level}`
+        : "Nível inicial ou evolução";
+    }
+    const methodNames = {
+      machine: "TM/HM",
+      tutor: "Tutor de golpes",
+      egg: "Ovo",
+      "stadium-surfing-pikachu": "Evento",
+      "light-ball-egg": "Ovo com item",
+      "form-change": "Mudança de forma"
+    };
+    return methodNames[learnMethod.method] || formatPokedexApiName(learnMethod.method);
+  }
+
+  async function renderPokedexDetailMoves(renderVersion) {
+    const moves = activePokedexProfile.moves.slice().sort((first, second) => {
+      const firstLevel = first.learnMethods
+        .filter((method) => method.method === "level-up")
+        .reduce((lowest, method) => Math.min(lowest, method.level || 1), Infinity);
+      const secondLevel = second.learnMethods
+        .filter((method) => method.method === "level-up")
+        .reduce((lowest, method) => Math.min(lowest, method.level || 1), Infinity);
+      return firstLevel - secondLevel || first.name.localeCompare(second.name);
+    });
+    const visibleMoves = moves.slice(0, pokedexDetailMoveLimit);
+    const title = createTextElement(
+      "p",
+      "pokedex-move-scope",
+      `Somente golpes do grupo de versões Black/White (Geração V). ${moves.length} golpes disponíveis nos dados da espécie.`
+    );
+    pokedexDetailPanel.replaceChildren(title);
+    setPokedexDetailStatus("Carregando detalhes dos golpes...", "loading");
+    try {
+      const moveDetails = await Promise.all(
+        visibleMoves.map((move) =>
+          window.PokemonBlackPokedex.loadMoveData(move)
+        )
+      );
+      if (renderVersion !== pokedexDetailTabVersion) {
+        return;
+      }
+
+      const list = document.createElement("div");
+      list.className = "pokedex-move-list";
+      visibleMoves.forEach((move, index) => {
+        const details = moveDetails[index];
+        const card = document.createElement("article");
+        card.className = "pokedex-move-card";
+        const heading = document.createElement("div");
+        heading.className = "pokedex-move-heading";
+        heading.append(
+          createTextElement("h4", "", details.displayName),
+          createTextElement(
+            "span",
+            "pokedex-type",
+            pokedexTypeNames[details.type] || formatPokedexApiName(details.type)
+          )
+        );
+        heading.lastElementChild.dataset.type = details.type;
+        const categoryNames = {
+          physical: "Físico",
+          special: "Especial",
+          status: "Status"
+        };
+        const metadata = document.createElement("div");
+        metadata.className = "pokedex-move-metadata";
+        [
+          ["Categoria", categoryNames[details.category] || formatPokedexApiName(details.category)],
+          ["Poder", details.power === null ? "—" : String(details.power)],
+          ["Precisão", details.accuracy === null ? "—" : `${details.accuracy}%`],
+          [
+            "Obtenção em Black",
+            move.learnMethods.map(getMoveLearnMethodLabel).join(" · ")
+          ]
+        ].forEach(([label, value]) => {
+          const item = document.createElement("div");
+          item.append(
+            createTextElement("span", "", label),
+            createTextElement("strong", "", value)
+          );
+          metadata.appendChild(item);
+        });
+        card.append(heading, metadata);
+        list.appendChild(card);
+      });
+      pokedexDetailPanel.appendChild(list);
+
+      if (moves.length > visibleMoves.length) {
+        const loadMore = createTextElement(
+          "button",
+          "pokedex-detail-load-more",
+          `Carregar mais ${Math.min(15, moves.length - visibleMoves.length)} golpes`
+        );
+        loadMore.type = "button";
+        loadMore.dataset.moveLoadMore = "true";
+        pokedexDetailPanel.appendChild(loadMore);
+      }
+      setPokedexDetailStatus(
+        `Mostrando ${visibleMoves.length} de ${moves.length} golpes válidos em Pokémon Black.`,
+        "ready"
+      );
+    } catch (error) {
+      if (renderVersion !== pokedexDetailTabVersion) {
+        return;
+      }
+      console.error("Não foi possível carregar os detalhes dos golpes:", error);
+      showPokedexDetailError(
+        "Os detalhes dos golpes não puderam ser carregados. Verifique a conexão e tente novamente.",
+        () => renderPokedexDetailTab("moves")
+      );
+    }
+  }
+
+  async function renderPokedexDetailTab(tabName) {
+    if (!activePokedexEntry) {
+      return;
+    }
+    activePokedexDetailTab = tabName;
+    const renderVersion = ++pokedexDetailTabVersion;
+    pokedexDetailTabs.forEach((tab) => {
+      const selected = tab.dataset.detailTab === tabName;
+      tab.setAttribute("aria-selected", String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+    });
+    const activeTab = pokedexDetailTabs.find(
+      (tab) => tab.dataset.detailTab === tabName
+    );
+    if (activeTab) {
+      pokedexDetailPanel.setAttribute("aria-labelledby", activeTab.id);
+    }
+
+    if (!activePokedexProfile || !activePokedexSpecies) {
+      setPokedexDetailStatus("Carregando os dados da espécie...", "loading");
+      pokedexDetailPanel.replaceChildren(
+        createTextElement("p", "pokedex-detail-loading", "Carregando a ficha...")
+      );
+      return;
+    }
+    if (tabName === "general") {
+      renderPokedexDetailGeneral();
+    } else if (tabName === "stats") {
+      renderPokedexDetailStats();
+    } else if (tabName === "abilities") {
+      await renderPokedexDetailAbilities(renderVersion);
+    } else if (tabName === "evolution") {
+      await renderPokedexDetailEvolution(renderVersion);
+    } else if (tabName === "moves") {
+      await renderPokedexDetailMoves(renderVersion);
+    }
+  }
+
+  function openPokedexDetail(entry) {
+    activePokedexEntry = entry;
+    activePokedexProfile = null;
+    activePokedexSpecies = null;
+    activePokedexDetailTab = "general";
+    pokedexDetailMoveLimit = 15;
+    const requestVersion = ++pokedexDetailRequestVersion;
+    const nationalNumber = window.PokemonBlackPokedex.getNationalNumber(entry);
+    pokedexDetailTitle.textContent = formatPokedexApiName(entry.speciesName);
+    pokedexDetailNumber.textContent =
+      `UNOVA #${String(entry.regionalNumber).padStart(3, "0")} · NACIONAL #${String(nationalNumber).padStart(4, "0")}`;
+    pokedexDetailName.textContent = formatPokedexApiName(entry.speciesName);
+    pokedexDetailLocalName.textContent = getPokedexPortugueseName(nationalNumber);
+    pokedexDetailTypes.replaceChildren();
+    updatePokedexDetailAddButton();
+    pokedexDetailArt.replaceChildren(
+      createTextElement("span", "pokedex-detail-image-fallback", "Carregando arte...")
+    );
+    pokedexDetailTabs.forEach((tab) => {
+      const selected = tab.dataset.detailTab === "general";
+      tab.setAttribute("aria-selected", String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+    });
+    pokedexDetailPanel.setAttribute("aria-labelledby", "pokedex-tab-general");
+    pokedexDetailPanel.replaceChildren(
+      createTextElement("p", "pokedex-detail-loading", "Carregando a ficha...")
+    );
+    setPokedexDetailStatus("Consultando dados da PokéAPI...", "loading");
+    if (!pokedexDetailDialog.open) {
+      pokedexDetailDialog.showModal();
+    }
+
+    Promise.all([
+      window.PokemonBlackPokedex.loadPokemonProfile(entry),
+      window.PokemonBlackPokedex.loadSpeciesProfile(entry)
+    ])
+      .then(([profile, species]) => {
+        if (
+          requestVersion !== pokedexDetailRequestVersion ||
+          !pokedexDetailDialog.open
+        ) {
+          return;
+        }
+        activePokedexProfile = profile;
+        activePokedexSpecies = species;
+        if (species.portugueseName) {
+          pokedexPortugueseNames.set(nationalNumber, species.portugueseName);
+          pokedexLoadedSpeciesNames.add(nationalNumber);
+        }
+        renderPokedexDetailHero(entry, profile, species);
+        updatePokedexDetailAddButton();
+        renderPokedexDetailTab(activePokedexDetailTab);
+      })
+      .catch((error) => {
+        console.error("Não foi possível carregar a ficha do Pokémon:", error);
+        if (
+          requestVersion !== pokedexDetailRequestVersion ||
+          !pokedexDetailDialog.open
+        ) {
+          return;
+        }
+        showPokedexDetailError(
+          "A ficha não pôde ser carregada. Verifique a conexão e tente novamente.",
+          () => openPokedexDetail(entry)
+        );
+      });
+  }
+
+  function getActiveTeamBuilderTeam() {
+    return (
+      teamBuilderState.teams.find(
+        (team) => team.id === teamBuilderState.activeTeamId
+      ) || null
+    );
+  }
+
+  function getPokedexEntryByNationalNumber(nationalNumber) {
+    return pokedexEntries
+      ? pokedexEntries.find(
+          (entry) =>
+            window.PokemonBlackPokedex.getNationalNumber(entry) === nationalNumber
+        ) || null
+      : null;
+  }
+
+  function setTeamBuilderStatus(message, state) {
+    teamBuilderStatus.textContent = message;
+    teamBuilderStatus.dataset.state = state || "ready";
+  }
+
+  function persistTeamBuilderState(successMessage) {
+    if (!teamBuilderPersistenceAvailable) {
+      setTeamBuilderStatus(
+        "O armazenamento das equipes não pôde ser lido com segurança. As alterações ficam apenas nesta sessão e os dados salvos não foram sobrescritos.",
+        "error"
+      );
+      return false;
+    }
+
+    if (!window.PokemonBlackStorage.saveTeamBuilderState(teamBuilderState)) {
+      teamBuilderPersistenceAvailable = false;
+      setTeamBuilderStatus(
+        "Não foi possível salvar as equipes neste navegador. As alterações permanecem apenas nesta sessão.",
+        "error"
+      );
+      return false;
+    }
+
+    if (successMessage) {
+      setTeamBuilderStatus(successMessage, "ready");
+    }
+    return true;
+  }
+
+  function renderTeamBuilderControls(team) {
+    teamBuilderSelect.replaceChildren(
+      ...teamBuilderState.teams.map((entry) => {
+        const option = document.createElement("option");
+        option.value = entry.id;
+        option.textContent = entry.name;
+        return option;
+      })
+    );
+    teamBuilderSelect.value = team.id;
+    teamBuilderNameInput.value = team.name;
+    teamBuilderDeleteButton.disabled = teamBuilderState.teams.length === 1;
+  }
+
+  function renderTeamBuilderSlots(team) {
+    const slots = Array.from({ length: 6 }, (_, index) => {
+      const nationalNumber = team.pokemonNumbers[index];
+      const slot = document.createElement("article");
+      slot.className = "team-builder-slot";
+      slot.dataset.slot = String(index);
+      if (nationalNumber === undefined) {
+        slot.classList.add("team-builder-slot-empty");
+        slot.append(
+          createTextElement("span", "team-builder-slot-number", `SLOT ${String(index + 1).padStart(2, "0")}`),
+          createTextElement("span", "team-builder-empty-icon", "+"),
+          createTextElement("strong", "", "Espaço disponível"),
+          createTextElement("span", "team-builder-empty-note", "Adicione pela ficha da Pokédex")
+        );
+        return slot;
+      }
+
+      const entry = getPokedexEntryByNationalNumber(nationalNumber);
+      const details = pokedexDetailsByNationalNumber.get(nationalNumber);
+      const name = entry
+        ? formatPokedexApiName(entry.speciesName)
+        : `Pokémon #${nationalNumber}`;
+      const numberLine = createTextElement(
+        "span",
+        "team-builder-slot-number",
+        `SLOT ${String(index + 1).padStart(2, "0")} · NACIONAL #${String(nationalNumber).padStart(4, "0")}`
+      );
+      const art = document.createElement("div");
+      art.className = "team-builder-slot-art";
+      if (details && details.imageUrl) {
+        const image = document.createElement("img");
+        image.src = details.imageUrl;
+        image.alt = "";
+        image.loading = "lazy";
+        art.appendChild(image);
+      } else {
+        art.appendChild(
+          createTextElement(
+            "span",
+            "",
+            pokedexFailedNumbers.has(nationalNumber) ? "?" : "…"
+          )
+        );
+      }
+      const copy = document.createElement("div");
+      copy.className = "team-builder-slot-copy";
+      copy.appendChild(createTextElement("h3", "", name));
+      const localName = getPokedexPortugueseName(nationalNumber);
+      if (
+        localName &&
+        normalizePokedexSearch(localName) !== normalizePokedexSearch(name)
+      ) {
+        copy.appendChild(createTextElement("span", "team-builder-local-name", localName));
+      }
+      const types = document.createElement("div");
+      types.className = "team-builder-slot-types";
+      if (details) {
+        details.types.forEach((typeId) => {
+          const type = createTextElement(
+            "span",
+            "pokedex-type",
+            pokedexTypeNames[typeId] || formatPokedexApiName(typeId)
+          );
+          type.dataset.type = typeId;
+          types.appendChild(type);
+        });
+      } else if (pokedexFailedNumbers.has(nationalNumber)) {
+        types.appendChild(createTextElement("span", "team-builder-data-error", "Tipos indisponíveis"));
+      }
+      copy.appendChild(types);
+      const actions = document.createElement("div");
+      actions.className = "team-builder-slot-actions";
+      const replaceButton = createTextElement(
+        "button",
+        "team-builder-slot-replace",
+        teamBuilderState.pendingReplacementIndex === index
+          ? "Escolha substituto"
+          : "Substituir"
+      );
+      replaceButton.type = "button";
+      replaceButton.dataset.replaceIndex = String(index);
+      const removeButton = createTextElement(
+        "button",
+        "team-builder-slot-remove",
+        "Remover"
+      );
+      removeButton.type = "button";
+      removeButton.dataset.removeIndex = String(index);
+      actions.append(replaceButton, removeButton);
+      slot.append(numberLine, art, copy, actions);
+      return slot;
+    });
+    teamBuilderSlots.replaceChildren(...slots);
+  }
+
+  function renderTeamBuilder() {
+    const team = getActiveTeamBuilderTeam();
+    if (!team) {
+      teamBuilderSlots.replaceChildren();
+      teamBuilderSelect.replaceChildren();
+      setTeamBuilderStatus("Não há uma equipe ativa.", "error");
+      return;
+    }
+
+    const renderVersion = ++teamBuilderRenderVersion;
+    renderTeamBuilderControls(team);
+    if (!pokedexEntries) {
+      renderTeamBuilderSlots(team);
+      setTeamBuilderStatus("Carregando o índice de Unova para montar a equipe...", "loading");
+      return;
+    }
+    renderTeamBuilderSlots(team);
+    setTeamBuilderStatus(
+      `${team.pokemonNumbers.length} de 6 integrantes selecionados. ${
+        teamBuilderPersistenceAvailable
+          ? "As equipes são salvas automaticamente neste navegador."
+          : "O armazenamento está indisponível; alterações não serão salvas."
+      }`,
+      teamBuilderPersistenceAvailable ? "ready" : "error"
+    );
+
+    const requests = team.pokemonNumbers
+      .map((nationalNumber) => {
+        if (pokedexDetailsByNationalNumber.has(nationalNumber)) {
+          return null;
+        }
+        return window.PokemonBlackPokedex.loadPokemonDataByNumber(nationalNumber).then(
+          (details) => {
+            pokedexDetailsByNationalNumber.set(nationalNumber, details);
+            pokedexFailedNumbers.delete(nationalNumber);
+          },
+          (error) => {
+            pokedexFailedNumbers.add(nationalNumber);
+            throw error;
+          }
+        );
+      })
+      .filter(Boolean);
+
+    Promise.all(requests)
+      .then(() => {
+        if (renderVersion === teamBuilderRenderVersion) {
+          renderTeamBuilderSlots(team);
+        }
+      })
+      .catch((error) => {
+        if (renderVersion !== teamBuilderRenderVersion) {
+          return;
+        }
+        console.error("Não foi possível carregar as imagens da equipe alternativa:", error);
+        setTeamBuilderStatus(
+          "A equipe foi mantida nesta sessão, mas alguns tipos ou imagens não puderam ser carregados.",
+          "error"
+        );
+      });
+    updatePokedexDetailAddButton();
+  }
+
+  function updatePokedexDetailAddButton() {
+    if (!activePokedexProfile) {
+      pokedexDetailAddTeamButton.disabled = true;
+      pokedexDetailAddTeamButton.textContent = "Carregando Pokémon...";
+      return;
+    }
+    const team = getActiveTeamBuilderTeam();
+    if (!team) {
+      pokedexDetailAddTeamButton.disabled = true;
+      pokedexDetailAddTeamButton.textContent = "Equipe indisponível";
+      return;
+    }
+    const nationalNumber = activePokedexProfile.nationalNumber;
+    const existingIndex = team.pokemonNumbers.indexOf(nationalNumber);
+    if (
+      existingIndex !== -1 &&
+      existingIndex !== teamBuilderState.pendingReplacementIndex
+    ) {
+      pokedexDetailAddTeamButton.disabled = true;
+      pokedexDetailAddTeamButton.textContent = "Já está na equipe";
+      return;
+    }
+    if (
+      teamBuilderState.pendingReplacementIndex === null &&
+      team.pokemonNumbers.length >= 6
+    ) {
+      pokedexDetailAddTeamButton.disabled = true;
+      pokedexDetailAddTeamButton.textContent = "Equipe completa";
+      return;
+    }
+    pokedexDetailAddTeamButton.disabled = false;
+    pokedexDetailAddTeamButton.textContent =
+      teamBuilderState.pendingReplacementIndex === null
+        ? "Adicionar à equipe"
+        : "Substituir integrante escolhido";
+  }
+
+  function addPokemonToActiveTeam(nationalNumber) {
+    const team = getActiveTeamBuilderTeam();
+    if (!team) {
+      setTeamBuilderStatus("Não foi possível encontrar a equipe ativa.", "error");
+      return false;
+    }
+    const replacementIndex = teamBuilderState.pendingReplacementIndex;
+    const existingIndex = team.pokemonNumbers.indexOf(nationalNumber);
+    if (existingIndex !== -1 && existingIndex !== replacementIndex) {
+      const message = "Esse Pokémon já está nesta equipe. Não é possível adicionar duplicatas.";
+      setTeamBuilderStatus(message, "error");
+      showToast(message);
+      return false;
+    }
+
+    if (replacementIndex === null) {
+      if (team.pokemonNumbers.length >= 6) {
+        const message = "A equipe já tem seis integrantes. Escolha “Substituir” em um espaço ocupado.";
+        setTeamBuilderStatus(message, "error");
+        showToast(message);
+        return false;
+      }
+      team.pokemonNumbers.push(nationalNumber);
+    } else if (
+      replacementIndex >= 0 &&
+      replacementIndex < team.pokemonNumbers.length
+    ) {
+      team.pokemonNumbers[replacementIndex] = nationalNumber;
+    } else {
+      teamBuilderState.pendingReplacementIndex = null;
+      setTeamBuilderStatus("O espaço de substituição não está mais disponível.", "error");
+      return false;
+    }
+
+    teamBuilderState.pendingReplacementIndex = null;
+    const selectedEntry = getPokedexEntryByNationalNumber(nationalNumber);
+    const selectedName = selectedEntry
+      ? formatPokedexApiName(selectedEntry.speciesName)
+      : `Pokémon #${nationalNumber}`;
+    setTeamBuilderStatus(
+      `${selectedName} foi adicionado à equipe “${team.name}”.`,
+      "ready"
+    );
+    renderTeamBuilder();
+    requestPokedexRender();
+    updatePokedexDetailAddButton();
+    persistTeamBuilderState(
+      `${selectedName} foi adicionado à equipe “${team.name}”.`
+    );
+    showToast("Pokémon adicionado à equipe alternativa.");
+    return true;
+  }
+
+  function handleTeamBuilderReplacement(index) {
+    teamBuilderState.pendingReplacementIndex = index;
+    teamBuilderSelectedOnly = false;
+    pokedexSelectedFilter.setAttribute("aria-pressed", "false");
+    setTeamBuilderStatus(
+      `Escolha um Pokémon na Pokédex para substituir o espaço ${index + 1}.`,
+      "loading"
+    );
+    pokedexSearch.value = "";
+    pokedexVisibleCount = pokedexPageSize;
+    setActiveView("pokedex");
+    initializePokedexView();
+    updatePokedexDetailAddButton();
+    showToast(`Escolha um Pokémon e abra a ficha para substituir o espaço ${index + 1}.`);
+  }
+
+  function createTeamBuilderTeam() {
+    let teamNumber = teamBuilderState.nextTeamNumber;
+    while (teamBuilderState.teams.some((team) => team.id === `team-${teamNumber}`)) {
+      teamNumber += 1;
+    }
+    const team = {
+      id: `team-${teamNumber}`,
+      name: `Equipe ${teamNumber}`,
+      pokemonNumbers: []
+    };
+    teamBuilderState.nextTeamNumber += 1;
+    teamBuilderState.teams.push(team);
+    teamBuilderState.activeTeamId = team.id;
+    teamBuilderState.pendingReplacementIndex = null;
+    teamBuilderSelectedOnly = false;
+    pokedexSelectedFilter.setAttribute("aria-pressed", "false");
+    renderTeamBuilder();
+    if (pokedexEntries) {
+      requestPokedexRender();
+    }
+    persistTeamBuilderState(`“${team.name}” criada e salva neste navegador.`);
+  }
+
+  function renameTeamBuilderTeam() {
+    const team = getActiveTeamBuilderTeam();
+    const name = teamBuilderNameInput.value.trim();
+    if (!team || !name) {
+      setTeamBuilderStatus("Informe um nome para a equipe.", "error");
+      teamBuilderNameInput.focus();
+      return;
+    }
+    team.name = name.slice(0, 24);
+    renderTeamBuilderControls(team);
+    persistTeamBuilderState(`Equipe renomeada para “${team.name}” e salva.`);
+  }
+
+  function deleteTeamBuilderTeam() {
+    const team = getActiveTeamBuilderTeam();
+    if (!team || teamBuilderState.teams.length <= 1) {
+      return;
+    }
+    if (!window.confirm(`Excluir permanentemente a equipe “${team.name}” deste navegador?`)) {
+      return;
+    }
+    teamBuilderState.teams = teamBuilderState.teams.filter(
+      (entry) => entry.id !== team.id
+    );
+    teamBuilderState.activeTeamId = teamBuilderState.teams[0].id;
+    teamBuilderState.pendingReplacementIndex = null;
+    teamBuilderSelectedOnly = false;
+    pokedexSelectedFilter.setAttribute("aria-pressed", "false");
+    renderTeamBuilder();
+    if (pokedexEntries) {
+      requestPokedexRender();
+    }
+    persistTeamBuilderState(`Equipe “${team.name}” excluída.`);
+  }
+
   function requestPokedexRender() {
     renderPokedexView().catch((error) => {
       console.error("Não foi possível renderizar a Pokédex de Unova:", error);
@@ -2235,6 +3314,9 @@
           throw new Error("Os dados carregados não correspondem à Pokédex de Black.");
         }
         pokedexEntries = dex.entries;
+        if (document.getElementById("team-builder").classList.contains("active")) {
+          renderTeamBuilder();
+        }
         return renderPokedexView();
       })
       .catch((error) => {
@@ -2243,6 +3325,12 @@
         pokedexLoadStatus.textContent =
           "Não foi possível carregar a Pokédex regional. Verifique a conexão e tente novamente.";
         pokedexRetryButton.hidden = false;
+        if (document.getElementById("team-builder").classList.contains("active")) {
+          setTeamBuilderStatus(
+            "Não foi possível carregar as espécies. Abra a Pokédex e tente novamente.",
+            "error"
+          );
+        }
         pokedexViewPromise = null;
       });
   }
@@ -2267,6 +3355,9 @@
       setActiveView(item.dataset.view);
       if (item.dataset.view === "pokedex") {
         initializePokedexView();
+      } else if (item.dataset.view === "team-builder") {
+        initializePokedexView();
+        renderTeamBuilder();
       }
     });
   });
@@ -2291,6 +3382,15 @@
     pokedexVisibleCount = pokedexPageSize;
     requestPokedexRender();
   });
+  pokedexSelectedFilter.addEventListener("click", () => {
+    teamBuilderSelectedOnly = !teamBuilderSelectedOnly;
+    pokedexSelectedFilter.setAttribute(
+      "aria-pressed",
+      String(teamBuilderSelectedOnly)
+    );
+    pokedexVisibleCount = pokedexPageSize;
+    requestPokedexRender();
+  });
   pokedexSort.addEventListener("change", () => {
     requestPokedexRender();
   });
@@ -2305,6 +3405,153 @@
     } else {
       requestPokedexRender();
     }
+  });
+  pokedexGrid.addEventListener("click", (event) => {
+    const card = event.target.closest(".pokedex-card");
+    if (!card || !pokedexGrid.contains(card)) {
+      return;
+    }
+    const nationalNumber = Number(card.dataset.nationalNumber);
+    const entry = pokedexEntries.find(
+      (candidate) =>
+        window.PokemonBlackPokedex.getNationalNumber(candidate) === nationalNumber
+    );
+    if (entry) {
+      openPokedexDetail(entry);
+    }
+  });
+  pokedexGrid.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" && event.key !== " ") {
+      return;
+    }
+    const card = event.target.closest(".pokedex-card");
+    if (!card || !pokedexGrid.contains(card)) {
+      return;
+    }
+    event.preventDefault();
+    card.click();
+  });
+  pokedexDetailTabs.forEach((tab) => {
+    tab.addEventListener("click", () => {
+      renderPokedexDetailTab(tab.dataset.detailTab);
+    });
+  });
+  document
+    .getElementById("pokedex-detail-tabs")
+    .addEventListener("keydown", (event) => {
+      const currentIndex = pokedexDetailTabs.indexOf(document.activeElement);
+      if (currentIndex < 0) {
+        return;
+      }
+      let nextIndex = currentIndex;
+      if (event.key === "ArrowRight") {
+        nextIndex = (currentIndex + 1) % pokedexDetailTabs.length;
+      } else if (event.key === "ArrowLeft") {
+        nextIndex =
+          (currentIndex - 1 + pokedexDetailTabs.length) %
+          pokedexDetailTabs.length;
+      } else if (event.key === "Home") {
+        nextIndex = 0;
+      } else if (event.key === "End") {
+        nextIndex = pokedexDetailTabs.length - 1;
+      } else {
+        return;
+      }
+      event.preventDefault();
+      pokedexDetailTabs[nextIndex].focus();
+      pokedexDetailTabs[nextIndex].click();
+    });
+  pokedexDetailPanel.addEventListener("click", (event) => {
+    const loadMore = event.target.closest("[data-move-load-more]");
+    if (!loadMore || activePokedexDetailTab !== "moves") {
+      return;
+    }
+    pokedexDetailMoveLimit += 15;
+    renderPokedexDetailTab("moves");
+  });
+  pokedexDetailClose.addEventListener("click", () => {
+    pokedexDetailDialog.close();
+  });
+  pokedexDetailDialog.addEventListener("click", (event) => {
+    if (event.target === pokedexDetailDialog) {
+      pokedexDetailDialog.close();
+    }
+  });
+  pokedexDetailDialog.addEventListener("close", () => {
+    pokedexDetailRequestVersion += 1;
+    pokedexDetailTabVersion += 1;
+    if (pokedexEntries) {
+      requestPokedexRender();
+    }
+  });
+  pokedexDetailAddTeamButton.addEventListener("click", () => {
+    if (activePokedexProfile) {
+      addPokemonToActiveTeam(activePokedexProfile.nationalNumber);
+    }
+  });
+  teamBuilderSelect.addEventListener("change", () => {
+    const team = teamBuilderState.teams.find(
+      (entry) => entry.id === teamBuilderSelect.value
+    );
+    if (!team) {
+      setTeamBuilderStatus("A equipe selecionada não foi encontrada.", "error");
+      return;
+    }
+    teamBuilderState.activeTeamId = team.id;
+    teamBuilderState.pendingReplacementIndex = null;
+    teamBuilderSelectedOnly = false;
+    pokedexSelectedFilter.setAttribute("aria-pressed", "false");
+    renderTeamBuilder();
+    if (pokedexEntries) {
+      requestPokedexRender();
+    }
+    persistTeamBuilderState(`Equipe “${team.name}” selecionada.`);
+  });
+  teamBuilderSlots.addEventListener("click", (event) => {
+    const removeButton = event.target.closest("[data-remove-index]");
+    if (removeButton) {
+      const team = getActiveTeamBuilderTeam();
+      const index = Number(removeButton.dataset.removeIndex);
+      if (team && Number.isInteger(index) && index >= 0 && index < team.pokemonNumbers.length) {
+        const [removedNumber] = team.pokemonNumbers.splice(index, 1);
+        teamBuilderState.pendingReplacementIndex = null;
+        const removedEntry = getPokedexEntryByNationalNumber(removedNumber);
+        setTeamBuilderStatus(
+          `${removedEntry ? formatPokedexApiName(removedEntry.speciesName) : "Pokémon"} removido da equipe “${team.name}”.`,
+          "ready"
+        );
+        renderTeamBuilder();
+        if (pokedexEntries) {
+          requestPokedexRender();
+        }
+        updatePokedexDetailAddButton();
+        persistTeamBuilderState(
+          `${removedEntry ? formatPokedexApiName(removedEntry.speciesName) : "Pokémon"} removido da equipe “${team.name}”.`
+        );
+      }
+      return;
+    }
+
+    const replaceButton = event.target.closest("[data-replace-index]");
+    if (replaceButton) {
+      const index = Number(replaceButton.dataset.replaceIndex);
+      if (Number.isInteger(index)) {
+        handleTeamBuilderReplacement(index);
+      }
+    }
+  });
+  teamBuilderCreateButton.addEventListener("click", createTeamBuilderTeam);
+  teamBuilderRenameButton.addEventListener("click", renameTeamBuilderTeam);
+  teamBuilderNameInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      renameTeamBuilderTeam();
+    }
+  });
+  teamBuilderDeleteButton.addEventListener("click", deleteTeamBuilderTeam);
+  teamBuilderOpenDexButton.addEventListener("click", () => {
+    setActiveView("pokedex");
+    initializePokedexView();
   });
 
   trainerEditButton.addEventListener("click", openTrainerDialog);

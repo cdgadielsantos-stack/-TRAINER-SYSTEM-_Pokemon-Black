@@ -65,6 +65,10 @@
             <span class="nav-icon">10</span>
             <span>Pokédex</span>
           </button>
+          <button class="nav-item" type="button" data-view="team-builder">
+            <span class="nav-icon">11</span>
+            <span>Team Builder</span>
+          </button>
         </nav>
 
         <div class="trainer-card">
@@ -461,17 +465,17 @@
               </select>
             </label>
             <div class="pokedex-deferred-filters" role="group" aria-label="Filtros de progresso">
-              <button type="button" disabled title="Disponível após as etapas do Team Builder">
+              <button type="button" disabled title="Ainda não há um registro de captura independente">
                 Capturados
               </button>
-              <button type="button" disabled title="Disponível após as etapas do Team Builder">
+              <button id="pokedex-selected-filter" type="button" aria-pressed="false">
                 Selecionados
               </button>
             </div>
           </div>
 
           <p class="pokedex-filter-note">
-            Os filtros de capturados e selecionados serão ligados ao Team Builder independente nas Etapas 5 e 6; não reutilizam o progresso da equipe atual.
+            “Selecionados” acompanha a equipe ativa do Team Builder. “Capturados” ficará disponível quando houver um rastreador de captura independente; nenhum dos filtros lê o progresso antigo.
           </p>
           <p class="pokedex-status" id="pokedex-load-status" role="status" aria-live="polite">
             Abra esta seção para carregar os Pokémon.
@@ -489,8 +493,99 @@
             Carregar mais Pokémon
           </button>
         </section>
+
+        <section class="view" id="team-builder" aria-labelledby="team-builder-title">
+          <div class="page-heading compact team-builder-heading">
+            <div>
+              <span class="section-kicker">INDEPENDENT TEAM PLANNER · POKÉMON BLACK</span>
+              <h2 id="team-builder-title">Team Builder</h2>
+              <p>Monte equipes alternativas com as espécies da Pokédex regional de Unova.</p>
+            </div>
+            <span class="team-builder-limit"><strong>6</strong> VAGAS POR EQUIPE</span>
+          </div>
+          <div class="team-builder-notice" role="note">
+            Este montador é independente do time e do progresso da campanha. As equipes são salvas automaticamente neste navegador, em um armazenamento separado do progresso da campanha.
+          </div>
+          <div class="team-builder-toolbar">
+            <label for="team-builder-select">
+              Equipe ativa
+              <select id="team-builder-select"></select>
+            </label>
+            <label for="team-builder-name">
+              Nome da equipe
+              <input id="team-builder-name" type="text" maxlength="24" autocomplete="off" />
+            </label>
+            <div class="team-builder-actions">
+              <button id="team-builder-create" type="button">Nova equipe</button>
+              <button id="team-builder-rename" type="button">Renomear</button>
+              <button id="team-builder-delete" type="button">Excluir equipe</button>
+            </div>
+          </div>
+          <p class="team-builder-status" id="team-builder-status" role="status" aria-live="polite">
+            Escolha Pokémon na Pokédex para preencher os seis espaços.
+          </p>
+          <div class="team-builder-slots" id="team-builder-slots" aria-live="polite"></div>
+          <button class="team-builder-open-dex" id="team-builder-open-dex" type="button">
+            Abrir Pokédex
+          </button>
+        </section>
       </main>
     </div>
+
+    <dialog
+      class="pokedex-detail-dialog"
+      id="pokedex-detail-dialog"
+      aria-labelledby="pokedex-detail-title"
+    >
+      <div class="pokedex-detail-shell">
+        <div class="pokedex-detail-heading">
+          <div>
+            <span class="section-kicker">UNOVA FIELD GUIDE · BLACK VERSION</span>
+            <h2 id="pokedex-detail-title">Ficha do Pokémon</h2>
+          </div>
+          <button
+            class="pokedex-detail-close"
+            id="pokedex-detail-close"
+            type="button"
+            aria-label="Fechar ficha"
+          >
+            ×
+          </button>
+        </div>
+        <div class="pokedex-detail-hero" id="pokedex-detail-hero">
+          <div class="pokedex-detail-art" id="pokedex-detail-art"></div>
+          <div class="pokedex-detail-identity">
+            <span class="pokedex-detail-number" id="pokedex-detail-number"></span>
+            <h3 id="pokedex-detail-name">Carregando...</h3>
+            <p id="pokedex-detail-local-name"></p>
+            <div class="pokedex-detail-types" id="pokedex-detail-types"></div>
+            <button class="pokedex-detail-add-team" id="pokedex-detail-add-team" type="button">
+              Adicionar à equipe
+            </button>
+          </div>
+        </div>
+        <div
+          class="pokedex-detail-tabs"
+          id="pokedex-detail-tabs"
+          role="tablist"
+          aria-label="Informações do Pokémon"
+        >
+          <button id="pokedex-tab-general" type="button" role="tab" aria-selected="true" aria-controls="pokedex-detail-panel" data-detail-tab="general">Geral</button>
+          <button id="pokedex-tab-stats" type="button" role="tab" aria-selected="false" aria-controls="pokedex-detail-panel" data-detail-tab="stats" tabindex="-1">Atributos</button>
+          <button id="pokedex-tab-abilities" type="button" role="tab" aria-selected="false" aria-controls="pokedex-detail-panel" data-detail-tab="abilities" tabindex="-1">Habilidades</button>
+          <button id="pokedex-tab-evolution" type="button" role="tab" aria-selected="false" aria-controls="pokedex-detail-panel" data-detail-tab="evolution" tabindex="-1">Evoluções</button>
+          <button id="pokedex-tab-moves" type="button" role="tab" aria-selected="false" aria-controls="pokedex-detail-panel" data-detail-tab="moves" tabindex="-1">Golpes</button>
+        </div>
+        <p class="pokedex-detail-status" id="pokedex-detail-status" role="status" aria-live="polite"></p>
+        <section
+          class="pokedex-detail-panel"
+          id="pokedex-detail-panel"
+          role="tabpanel"
+          aria-labelledby="pokedex-tab-general"
+          tabindex="0"
+        ></section>
+      </div>
+    </dialog>
 
     <dialog class="trainer-dialog" id="trainer-dialog" aria-labelledby="trainer-dialog-title">
       <form class="trainer-form" id="trainer-form">
