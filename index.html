@@ -61,6 +61,10 @@
             <span class="nav-icon">09</span>
             <span>Checklist</span>
           </button>
+          <button class="nav-item" type="button" data-view="pokedex">
+            <span class="nav-icon">10</span>
+            <span>Pokédex</span>
+          </button>
         </nav>
 
         <div class="trainer-card">
@@ -93,9 +97,9 @@
             <span></span>
           </button>
 
-          <div class="topbar-status">
+          <div class="topbar-status" id="pokedex-api-status" data-state="loading" role="status" aria-live="polite">
             <span class="status-dot" aria-hidden="true"></span>
-            <span>Pokédex conectada</span>
+            <span id="pokedex-api-status-text">Carregando Pokédex de Unova...</span>
           </div>
 
           <div class="topbar-actions">
@@ -399,6 +403,92 @@
           </div>
           <div class="checklist-groups" id="checklist-groups" aria-live="polite"></div>
         </section>
+
+        <section class="view" id="pokedex" aria-labelledby="pokedex-title">
+          <div class="page-heading compact pokedex-heading">
+            <div>
+              <span class="section-kicker"><i aria-hidden="true"></i> ORIGINAL BLACK · UNOVA #000–#155</span>
+              <h2 id="pokedex-title">Pokédex de Unova</h2>
+              <p>Consulte as 156 espécies da Pokédex regional de Pokémon Black.</p>
+            </div>
+            <span class="pokedex-count-badge"><strong>156</strong> ESPÉCIES</span>
+          </div>
+
+          <div class="pokedex-source-note" role="note">
+            <strong>Pokédex regional original</strong>
+            <span>Lista baseada em <code>original-unova</code>, do grupo <code>black-white</code>. Victini ocupa a posição regional #000. Pokémon de Black 2/White 2 não são adicionados.</span>
+            <span>Quando não há tradução em português cadastrada, o nome original em inglês é mantido.</span>
+          </div>
+
+          <div class="pokedex-toolbar">
+            <label class="pokedex-search-field" for="pokedex-search">
+              <span>Pesquisar por nome ou número</span>
+              <input
+                id="pokedex-search"
+                type="search"
+                placeholder="Ex.: Victini, #000 ou 494"
+                autocomplete="off"
+              />
+            </label>
+            <label class="pokedex-control-field" for="pokedex-type-filter">
+              <span>Tipo</span>
+              <select id="pokedex-type-filter">
+                <option value="all">Todos os tipos</option>
+                <option value="normal">Normal</option>
+                <option value="fighting">Lutador</option>
+                <option value="flying">Voador</option>
+                <option value="poison">Veneno</option>
+                <option value="ground">Terra</option>
+                <option value="rock">Pedra</option>
+                <option value="bug">Inseto</option>
+                <option value="ghost">Fantasma</option>
+                <option value="steel">Aço</option>
+                <option value="fire">Fogo</option>
+                <option value="water">Água</option>
+                <option value="grass">Grama</option>
+                <option value="electric">Elétrico</option>
+                <option value="psychic">Psíquico</option>
+                <option value="ice">Gelo</option>
+                <option value="dragon">Dragão</option>
+                <option value="dark">Sombrio</option>
+              </select>
+            </label>
+            <label class="pokedex-control-field" for="pokedex-sort">
+              <span>Ordenação</span>
+              <select id="pokedex-sort">
+                <option value="asc">Regional crescente</option>
+                <option value="desc">Regional decrescente</option>
+              </select>
+            </label>
+            <div class="pokedex-deferred-filters" role="group" aria-label="Filtros de progresso">
+              <button type="button" disabled title="Disponível após as etapas do Team Builder">
+                Capturados
+              </button>
+              <button type="button" disabled title="Disponível após as etapas do Team Builder">
+                Selecionados
+              </button>
+            </div>
+          </div>
+
+          <p class="pokedex-filter-note">
+            Os filtros de capturados e selecionados serão ligados ao Team Builder independente nas Etapas 5 e 6; não reutilizam o progresso da equipe atual.
+          </p>
+          <p class="pokedex-status" id="pokedex-load-status" role="status" aria-live="polite">
+            Abra esta seção para carregar os Pokémon.
+          </p>
+          <button class="pokedex-retry-button" id="pokedex-retry" type="button" hidden>
+            Tentar novamente
+          </button>
+          <div class="pokedex-results-toolbar">
+            <span id="pokedex-result-count" aria-live="polite">156 Pokémon</span>
+            <span>Dados carregados progressivamente e armazenados em cache neste navegador.</span>
+          </div>
+          <div class="pokedex-grid" id="pokedex-grid" aria-live="polite"></div>
+          <p class="pokedex-empty" id="pokedex-empty" hidden>Nenhum Pokémon corresponde à pesquisa ou aos filtros.</p>
+          <button class="pokedex-load-more" id="pokedex-load-more" type="button" hidden>
+            Carregar mais Pokémon
+          </button>
+        </section>
       </main>
     </div>
 
@@ -431,6 +521,7 @@
 
     <script src="js/storage.js"></script>
     <script src="js/data.js"></script>
+    <script src="js/pokedex-api.js"></script>
     <script src="js/app.js"></script>
   </body>
 </html>

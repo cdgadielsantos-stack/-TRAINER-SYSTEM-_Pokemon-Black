@@ -126,6 +126,23 @@ O total e o percentual são calculados a partir dos dados atuais. Com o conteúd
 - **Importar:** carrega um arquivo JSON de progresso compatível.
 - **Reiniciar:** pede confirmação antes de restaurar o planejamento e o perfil padrão.
 
+### 12. Integração de dados da PokéAPI (Etapa 2)
+
+- Carrega exclusivamente a Pokédex `original-unova`, identificada pela PokéAPI como pertencente ao grupo de versões `black-white`.
+- Confere a região, o grupo de versões, os números regionais de `#000` a `#155` e as 156 entradas esperadas antes de aceitar os dados; Victini permanece no número regional `#000`.
+- Mantém em cache local apenas o índice regional por até 30 dias. Se a API falhar depois de um cache válido ter expirado, usa esse cache e informa que está offline.
+- O cache usa a chave independente `pokemon-black-unova-dex-cache-v1`; ele não altera o progresso da equipe nem a chave `pokemon-black-team-planner`.
+- Esta etapa não substitui nem altera os seis Pokémon já planejados.
+
+### 13. Pokédex regional (Etapa 3)
+
+- A nova seção apresenta as 156 entradas de `original-unova`, com número regional, número nacional, imagem e tipos.
+- Permite pesquisar pelo nome em inglês ou pelos números regional/nacional, filtrar por tipo, ordenar e carregar mais resultados em lotes de 24.
+- Dados adicionais de imagem e tipo são carregados apenas para os cartões exibidos. Ao aplicar um filtro de tipo, a aplicação carrega os dados de tipo necessários para toda a lista.
+- As informações adicionais ficam em cache por até 30 dias usando a chave independente `pokemon-black-unova-pokemon-cache-v1`. O botão **Reiniciar** não apaga esse cache nem o índice da Pokédex.
+- Para cada cartão exibido, a aplicação consulta e armazena em cache o nome da espécie em português quando a PokéAPI o disponibiliza. A pesquisa também considera nomes localizados já carregados; quando não há tradução, o nome original em inglês permanece.
+- Os filtros de capturados e selecionados aparecem desativados até que o Team Builder independente e seu armazenamento sejam implementados nas Etapas 5 e 6. Eles não leem nem alteram as marcações da equipe atual.
+
 ## Equipe planejada
 
 | Pokémon final | Forma inicial | Tipo(s) | Nature recomendada | Nature alternativa |
@@ -220,6 +237,7 @@ O estado inclui:
 Os dados ficam **neste navegador e nesta origem**; não são sincronizados entre dispositivos nem enviados a um servidor. Use **Exportar** para guardar uma cópia antes de limpar os dados do navegador ou trocar de dispositivo. Ao importar, prefira um arquivo JSON exportado por esta aplicação.
 
 O perfil inicial usa o nome “Gadiel” e a Poké Ball padrão. O reinício restaura esse perfil e limpa as marcações salvas após uma confirmação.
+Os dados da Pokédex usam chaves de cache separadas; o botão **Reiniciar** não os remove nem modifica.
 
 ## Tecnologias e estrutura
 
@@ -227,6 +245,7 @@ O perfil inicial usa o nome “Gadiel” e a Poké Ball padrão. O reinício res
 - CSS3, incluindo Grid, Flexbox, variáveis e media queries responsivas.
 - JavaScript puro, sem framework ou dependências de runtime.
 - `localStorage` para persistência local.
+- PokéAPI para o índice da Pokédex regional original de Unova.
 - Poké Balls do perfil desenhadas com CSS.
 
 ```text
@@ -237,10 +256,11 @@ O perfil inicial usa o nome “Gadiel” e a Poké Ball padrão. O reinício res
 └── js/
     ├── app.js       # Renderização, navegação, interações e atualização do progresso
     ├── data.js      # Dados da equipe, golpes, itens, Natures e jornada
-    └── storage.js   # Estado padrão, leitura e gravação no localStorage
+    ├── pokedex-api.js # Carregamento, validação e cache de dados regionais da PokéAPI
+    └── storage.js   # Estado padrão, leitura e gravação do progresso no localStorage
 ```
 
-Não há pasta de imagens local: os artworks e sprites são referenciados externamente. Não há servidor de aplicação, API própria, banco de dados ou etapa de compilação.
+Não há pasta de imagens local: os artworks e sprites são referenciados externamente. Não há servidor de aplicação, API própria, banco de dados ou etapa de compilação. O carregamento da PokéAPI requer conexão com a internet; o cache regional permite manter o índice disponível após uma carga bem-sucedida.
 
 ## Como executar
 
